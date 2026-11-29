@@ -5,6 +5,7 @@ public class HazardZone : MonoBehaviour
 {
     [Header("Dano")]
     public int dano = 6;
+    public bool ignoraInvulnerabilidade;
 
     [Header("Intervalo entre danos")]
     public float intervaloEntreDanos = 1f;
@@ -36,7 +37,7 @@ public class HazardZone : MonoBehaviour
             return;
 
         if (playerHealth.EstaMorrendo ||
-            playerHealth.EstaInvulneravel)
+            (playerHealth.EstaInvulneravel && !ignoraInvulnerabilidade))
             return;
 
         if (Time.time < proximoDano)
@@ -46,6 +47,9 @@ public class HazardZone : MonoBehaviour
 
         Debug.Log("PLAYER ENTROU EM UMA ZONA PERIGOSA!");
 
-        playerHealth.TakeDamage(dano);
+        if (ignoraInvulnerabilidade)
+            playerHealth.ReceberDanoDePerigo(dano);
+        else
+            playerHealth.TakeDamage(dano);
     }
 }

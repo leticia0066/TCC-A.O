@@ -13,6 +13,7 @@ public class CobraMiniboss : MonoBehaviour
 
     [Header("Perseguir o jogador")]
     public float velocidade = 4f;
+    public float distanciaPerseguicao = 40f;
     public float distanciaParada = 0.8f;
     public string tagPlayer = "Player";
 
@@ -92,36 +93,26 @@ public class CobraMiniboss : MonoBehaviour
         }
 
         TocarAnimacaoAndando();
-
-        VirarParaJogador(
-            jogador.position.x - transform.position.x
-        );
     }
 
     private void Update()
     {
-        if (morta || jogador == null)
-        {
-            movimentoHorizontal = 0f;
-            return;
-        }
+        movimentoHorizontal = 0f;
 
-        // Calcula somente a distância horizontal.
+        if (morta || jogador == null)
+            return;
+
         float diferencaX =
             jogador.position.x - transform.position.x;
+        float distanciaHorizontal = Mathf.Abs(diferencaX);
 
-        // Vira para o jogador.
+        if (distanciaHorizontal > distanciaPerseguicao)
+            return;
+
         VirarParaJogador(diferencaX);
 
-        // Persegue somente na horizontal.
-        if (Mathf.Abs(diferencaX) > distanciaParada)
-        {
+        if (distanciaHorizontal > distanciaParada)
             movimentoHorizontal = Mathf.Sign(diferencaX) * velocidade;
-        }
-        else
-        {
-            movimentoHorizontal = 0f;
-        }
     }
 
     private void FixedUpdate()

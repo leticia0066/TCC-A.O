@@ -19,12 +19,16 @@ public class PlayerHealth : MonoBehaviour
     public float respawnDelay = 0.5f;
     public float gameOverDelay = 0.5f;
 
+    [Header("Queda fora da fase")]
+    public float limiteInferior = -60f;
+
     [Header("Invulnerabilidade")]
     public float tempoInvulnerabilidade = 1.5f;
 
     private Rigidbody2D rb;
     private PlayerController controle;
     private BloquearTeleportePlayer bloqueador;
+    private Vector3 posicaoInicial;
 
     private bool estaMorrendo;
     private bool invulneravel;
@@ -40,6 +44,7 @@ public class PlayerHealth : MonoBehaviour
         rb = GetComponent<Rigidbody2D>();
         controle = GetComponent<PlayerController>();
         bloqueador = GetComponent<BloquearTeleportePlayer>();
+        posicaoInicial = transform.position;
 
         EncontrarHeartUI();
     }
@@ -98,6 +103,12 @@ public class PlayerHealth : MonoBehaviour
         SalvarEstadoAtual();
     }
 
+    private void FixedUpdate()
+    {
+        if (rb != null && rb.position.y <= limiteInferior)
+            AplicarDano(maxHealth);
+    }
+
     private void EncontrarHeartUI()
     {
         if (heartUI == null)
@@ -121,10 +132,20 @@ public class PlayerHealth : MonoBehaviour
 
     public void TakeDamage(int damage)
     {
-        if (estaMorrendo || gameOverAtivado || invulneravel)
+        if (invulneravel)
             return;
 
-        if (damage <= 0)
+        AplicarDano(damage);
+    }
+
+    public void ReceberDanoDePerigo(int dano)
+    {
+        AplicarDano(dano);
+    }
+
+    private void AplicarDano(int damage)
+    {
+        if (estaMorrendo || gameOverAtivado || damage <= 0)
             return;
 
         currentHealth -= damage;
@@ -157,6 +178,12 @@ public class PlayerHealth : MonoBehaviour
 
         estaMorrendo = true;
         invulneravel = true;
+
+        if (rotinaInvulnerabilidade != null)
+        {
+            StopCoroutine(rotinaInvulnerabilidade);
+            rotinaInvulnerabilidade = null;
+        }
 
         lives = Mathf.Max(0, lives - 1);
 
@@ -196,14 +223,9 @@ public class PlayerHealth : MonoBehaviour
 
         Debug.Log("RESPAWN AUTORIZADO: jogador morreu.");
 
-        if (GameManager.instance == null)
-        {
-            Debug.LogError("GameManager não encontrado!");
-            estaMorrendo = false;
-            return;
-        }
-
-        Vector3 destino = GameManager.instance.GetSpawnPosition();
+        Vector3 destino = GameManager.instance != null
+            ? GameManager.instance.GetSpawnPosition(posicaoInicial)
+            : posicaoInicial;
 
         PararMovimento();
 

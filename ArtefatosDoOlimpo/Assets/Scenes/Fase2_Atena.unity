@@ -4426,7 +4426,6 @@ GameObject:
   - component: {fileID: 576908448}
   - component: {fileID: 576908447}
   - component: {fileID: 576908446}
-  - component: {fileID: 576908445}
   - component: {fileID: 576908450}
   m_Layer: 0
   m_Name: "\xC1gua"
@@ -4450,51 +4449,6 @@ Transform:
   m_Children: []
   m_Father: {fileID: 2094127345}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
---- !u!66 &576908445
-CompositeCollider2D:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 576908443}
-  m_Enabled: 1
-  serializedVersion: 3
-  m_Density: 1
-  m_Material: {fileID: 0}
-  m_IncludeLayers:
-    serializedVersion: 2
-    m_Bits: 0
-  m_ExcludeLayers:
-    serializedVersion: 2
-    m_Bits: 0
-  m_LayerOverridePriority: 0
-  m_ForceSendLayers:
-    serializedVersion: 2
-    m_Bits: 4294967295
-  m_ForceReceiveLayers:
-    serializedVersion: 2
-    m_Bits: 4294967295
-  m_ContactCaptureLayers:
-    serializedVersion: 2
-    m_Bits: 4294967295
-  m_CallbackLayers:
-    serializedVersion: 2
-    m_Bits: 4294967295
-  m_IsTrigger: 0
-  m_UsedByEffector: 0
-  m_CompositeOperation: 0
-  m_CompositeOrder: 0
-  m_Offset: {x: 0, y: 0}
-  m_GeometryType: 0
-  m_GenerationType: 0
-  m_EdgeRadius: 0
-  m_ColliderPaths: []
-  m_CompositePaths:
-    m_Paths: []
-  m_VertexDistance: 0.0005
-  m_OffsetDistance: 0.00005
-  m_UseDelaunayMesh: 0
-  m_CompositeGameObject: {fileID: 576908443}
 --- !u!50 &576908446
 Rigidbody2D:
   serializedVersion: 5
@@ -13413,6 +13367,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::HazardZone
   dano: 6
+  ignoraInvulnerabilidade: 1
   intervaloEntreDanos: 1
 --- !u!1 &585828199
 GameObject:
@@ -299347,7 +299302,6 @@ GameObject:
   - component: {fileID: 1383130678}
   - component: {fileID: 1383130677}
   - component: {fileID: 1383130676}
-  - component: {fileID: 1383130675}
   - component: {fileID: 1383130684}
   - component: {fileID: 1383130685}
   m_Layer: 0
@@ -299357,20 +299311,6 @@ GameObject:
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 0
   m_IsActive: 1
---- !u!114 &1383130675
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 1383130674}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 7cda8eb067318d843b0f5f0b278666b6, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::HazardZone
-  dano: 1
-  intervaloEntreDanos: 1
 --- !u!95 &1383130676
 Animator:
   serializedVersion: 7
@@ -299425,6 +299365,7 @@ MonoBehaviour:
   heartUI: {fileID: 0}
   respawnDelay: 0.5
   gameOverDelay: 0.5
+  limiteInferior: -50
   tempoInvulnerabilidade: 1.5
 --- !u!114 &1383130679
 MonoBehaviour:
@@ -299889,7 +299830,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 4eebd98fc3556914494a3a438c299b82, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::EnemyHealth
-  maxHealth: 100
+  maxHealth: 50
   porcentagemParaPetrificar: 0.7
   medusaController: {fileID: 1397604060}
   bossWall: {fileID: 227940007}
@@ -299911,14 +299852,15 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::MedusaController
   player: {fileID: 1383130683}
   warningDistance: 9
-  jogadorNaZona: 1
+  zonaPerigo: {fileID: 1006346417}
   attackRange: 6
   attackCooldown: 2.5
+  tempoPreparacaoAtaque: 0.5
   projectileSpeed: 6
-  projectileDamage: 3
+  projectileDamage: 2
   projectilePrefab: {fileID: 1098440995871628789, guid: 1dcb42ca0e2ea8f429a26b5ab04e282b, type: 3}
   firePoint: {fileID: 314746344}
-  duracaoPetrificacao: 5
+  duracaoPetrificacao: 2
   armature: {fileID: 0}
   animacaoAndando: andando
   animacaoAtaque: ataque
@@ -312957,6 +312899,7 @@ MonoBehaviour:
   vidaMaxima: 5
   vidaAtual: 0
   velocidade: 3
+  distanciaPerseguicao: 40
   distanciaParada: 0.8
   tagPlayer: Player
   spriteOlhaParaDireita: 0
@@ -313988,10 +313931,24 @@ CanvasRenderer:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 2099359632}
   m_CullTransparentMesh: 1
+--- !u!1001 &862818540041336492
+PrefabInstance:
+  m_ObjectHideFlags: 0
+  serializedVersion: 2
+  m_Modification:
+    serializedVersion: 3
+    m_TransformParent: {fileID: 0}
+    m_Modifications: []
+    m_RemovedComponents: []
+    m_RemovedGameObjects: []
+    m_AddedGameObjects: []
+    m_AddedComponents: []
+  m_SourcePrefab: {fileID: 100100000, guid: b4ef7b10a3274561bd4ee1b34e11810f, type: 3}
 --- !u!1660057539 &9223372036854775807
 SceneRoots:
   m_ObjectHideFlags: 0
   m_Roots:
+  - {fileID: 862818540041336492}
   - {fileID: 1768881561}
   - {fileID: 1397604057}
   - {fileID: 1189528344}

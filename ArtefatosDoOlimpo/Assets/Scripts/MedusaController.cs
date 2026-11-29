@@ -12,20 +12,22 @@ public class MedusaController : MonoBehaviour
     public float warningDistance = 9f;
 
     [Header("Zona de perigo")]
-    public bool jogadorNaZona;
+    public Collider2D zonaPerigo;
 
     [Header("Ataque")]
     public float attackRange = 6f;
     public float attackCooldown = 2.5f;
+    [Min(0f)]
+    public float tempoPreparacaoAtaque = 0.5f;
     public float projectileSpeed = 6f;
-    public int projectileDamage = 3;
+    public int projectileDamage = 2;
 
     [Header("Feitico")]
     public GameObject projectilePrefab;
     public UnityEngine.Transform firePoint;
 
     [Header("Petrificacao")]
-    public float duracaoPetrificacao = 5f;
+    public float duracaoPetrificacao = 2f;
     private bool petrificacaoAtivada;
 
     [Header("Animacoes DragonBones")]
@@ -39,7 +41,6 @@ public class MedusaController : MonoBehaviour
     private bool warningPlayed;
     private float nextAttackTime;
 
-    private bool atacando;
     private Coroutine rotinaAtaque;
 
     private void Start()
@@ -48,6 +49,9 @@ public class MedusaController : MonoBehaviour
 
         if (projectilePrefab == null)
             Debug.LogError("Medusa: configure o Projectile Prefab!");
+
+        if (zonaPerigo == null)
+            Debug.LogError("Medusa: configure a zona de perigo da arena!");
 
         if (firePoint == null)
             Debug.LogWarning("Medusa: configure o FirePoint nos olhos!");
@@ -87,11 +91,11 @@ public class MedusaController : MonoBehaviour
         if (distance > warningDistance + 1f)
             warningPlayed = false;
 
-        if (jogadorNaZona &&
-            distance <= attackRange &&
-            Time.time >= nextAttackTime)
+        if (rotinaAtaque == null &&
+            Time.time >= nextAttackTime &&
+            PodeAtacarJogador(distance))
         {
-            AttackPlayer();
+            rotinaAtaque = StartCoroutine(ExecutarAtaque());
         }
     }
 
@@ -104,35 +108,16 @@ public class MedusaController : MonoBehaviour
             player = playerObject.transform;
     }
 
-    private void OnTriggerEnter2D(Collider2D other)
+    private bool PodeAtacarJogador(float distancia)
     {
-        UnityEngine.Transform jogadorEncontrado =
-            other.CompareTag("Player")
-            ? other.transform
-            : other.GetComponentInParent<PlayerHealth>()?.transform;
-
-        if (jogadorEncontrado == null)
-            return;
-
-        player = jogadorEncontrado;
-        jogadorNaZona = true;
-
-        Debug.Log("Jogador entrou na zona de perigo da Medusa!");
-    }
-
-    private void OnTriggerExit2D(Collider2D other)
-    {
-        UnityEngine.Transform jogadorEncontrado =
-            other.CompareTag("Player")
-            ? other.transform
-            : other.GetComponentInParent<PlayerHealth>()?.transform;
-
-        if (jogadorEncontrado == null || jogadorEncontrado != player)
-            return;
-
-        jogadorNaZona = false;
-
-        Debug.Log("Jogador saiu da zona de perigo da Medusa!");
+        return distancia <= attackRange &&
+            projectilePrefab != null &&
+            zonaPerigo != null && zonaPerigo.isActiveAndEnabled &&
+            player.TryGetComponent(out PlayerHealth vidaJogador) &&
+            !vidaJogador.EstaMorrendo &&
+            player.TryGetComponent(out Collider2D colisorJogador) &&
+            colisorJogador.isActiveAndEnabled &&
+            zonaPerigo.Distance(colisorJogador).isOverlapped;
     }
 
     // CHAMADA PELO EnemyHealth QUANDO A VIDA CHEGAR A 70%.
@@ -169,30 +154,43 @@ public class MedusaController : MonoBehaviour
         Debug.Log("MEDUSA ATIVOU A PETRIFICACAO!");
     }
 
-    private void AttackPlayer()
+    private IEnumerator ExecutarAtaque()
     {
-        if (projectilePrefab == null ||
-            player == null ||
-            atacando)
-            return;
-
         nextAttackTime = Time.time + attackCooldown;
+        Vector2 alvo = player.position;
 
+        if (armature != null)
+            armature.animation.Play(animacaoAtaque, 1);
+
+        if (AudioManager.Instance != null)
+            AudioManager.Instance.TocarAtaqueMedusa();
+
+        yield return new WaitForSeconds(tempoPreparacaoAtaque);
+
+        if (player != null &&
+            PodeAtacarJogador(Vector2.Distance(transform.position, player.position)))
+        {
+            DispararFeitico(alvo);
+        }
+
+        float tempoRestanteAnimacao =
+            duracaoAnimacaoAtaque - tempoPreparacaoAtaque;
+
+        if (tempoRestanteAnimacao > 0f)
+            yield return new WaitForSeconds(tempoRestanteAnimacao);
+
+        TocarAnimacaoAndando();
+        rotinaAtaque = null;
+    }
+
+    private void DispararFeitico(Vector2 alvo)
+    {
         Vector3 spawnPosition = firePoint != null
             ? firePoint.position
             : transform.position;
 
         Vector2 direction =
-            ((Vector2)player.position -
-            (Vector2)spawnPosition).normalized;
-
-        if (armature != null)
-        {
-            if (rotinaAtaque != null)
-                StopCoroutine(rotinaAtaque);
-
-            rotinaAtaque = StartCoroutine(ExecutarAnimacaoAtaque());
-        }
+            (alvo - (Vector2)spawnPosition).normalized;
 
         GameObject projectile = Instantiate(
             projectilePrefab,
@@ -217,24 +215,7 @@ public class MedusaController : MonoBehaviour
             transform
         );
 
-        if (AudioManager.Instance != null)
-            AudioManager.Instance.TocarAtaqueMedusa();
-
         Debug.Log("Medusa lancou um feitico pelos olhos!");
-    }
-
-    private IEnumerator ExecutarAnimacaoAtaque()
-    {
-        atacando = true;
-
-        armature.animation.Play(animacaoAtaque, 1);
-
-        yield return new WaitForSeconds(duracaoAnimacaoAtaque);
-
-        TocarAnimacaoAndando();
-
-        atacando = false;
-        rotinaAtaque = null;
     }
 
     private void TocarAnimacaoAndando()
@@ -247,12 +228,10 @@ public class MedusaController : MonoBehaviour
 
     private void OnDisable()
     {
-        if (rotinaAtaque != null)
-        {
-            StopCoroutine(rotinaAtaque);
-            rotinaAtaque = null;
-        }
+        if (rotinaAtaque == null)
+            return;
 
-        atacando = false;
+        StopCoroutine(rotinaAtaque);
+        rotinaAtaque = null;
     }
 }
