@@ -62,6 +62,8 @@ public class GameManager : MonoBehaviour
 
     private void AoCarregarCena(Scene cena, LoadSceneMode modo)
     {
+        checkpointDefinido = false;
+
         if (continuacaoPendente &&
             dadosCarregados != null &&
             cena.name == dadosCarregados.cenaCheckpoint)
@@ -212,14 +214,14 @@ public class GameManager : MonoBehaviour
         Debug.Log("CHECKPOINT SALVO: " + dados.cenaCheckpoint);
     }
 
-    public Vector3 GetSpawnPosition()
+    public Vector3 GetSpawnPosition(Vector3 posicaoInicial = default)
     {
         if (!checkpointDefinido)
         {
             EncontrarSpawnInicial();
         }
 
-        return currentSpawnPosition;
+        return checkpointDefinido ? currentSpawnPosition : posicaoInicial;
     }
 
     public bool TentarConsumirVidasSalvas(out int vidasSalvas)
