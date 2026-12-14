@@ -1,6 +1,7 @@
 
 using System.Collections;
 using UnityEngine;
+using System.Collections.Generic;
 
 [RequireComponent(typeof(Rigidbody2D))]
 [RequireComponent(typeof(Collider2D))]
@@ -46,6 +47,7 @@ public class EsqueletoMiniboss : MonoBehaviour
     private float proximoDisparo;
 
     private bool morto;
+    private bool jogadorNaZona;
     private Vector2 movimento;
     private Vector3 escalaInicial;
 
@@ -53,7 +55,7 @@ public class EsqueletoMiniboss : MonoBehaviour
     {
         rb = GetComponent<Rigidbody2D>();
 
-        sprites = GetComponentsInChildren<SpriteRenderer>();
+        sprites = GetComponentsInChildren<SpriteRenderer>(true);
         animator = GetComponentInChildren<Animator>();
         colisores = GetComponentsInChildren<Collider2D>();
 
@@ -93,7 +95,7 @@ public class EsqueletoMiniboss : MonoBehaviour
 
     private void Update()
     {
-        if (morto || jogador == null)
+        if (morto || jogador == null || !jogadorNaZona)
         {
             movimento = Vector2.zero;
             return;
@@ -116,7 +118,7 @@ public class EsqueletoMiniboss : MonoBehaviour
             }
         }
 
-        // Dispara fogo quando o jogador esta no alcance.
+        // Dispara somente quando o jogador esta dentro da zona.
         if (prefabBolaFogo != null &&
             pontoDisparo != null &&
             distancia <= distanciaDisparo &&
@@ -132,11 +134,35 @@ public class EsqueletoMiniboss : MonoBehaviour
         }
         else
         {
-            // Persegue o jogador quando esta longe.
-            movimento = distancia > distanciaAtaque
-                ? direcao.normalized * velocidade
+            // Persegue apenas horizontalmente.
+            float diferencaX =
+                jogador.position.x - transform.position.x;
+
+            movimento = Mathf.Abs(diferencaX) > distanciaAtaque
+                ? new Vector2(Mathf.Sign(diferencaX), 0f) * velocidade
                 : Vector2.zero;
         }
+    }
+
+    // Chamado pela ZonaPerigoEsqueleto.
+    public void AtualizarZonaPerigo(bool dentro, Transform alvo)
+    {
+        if (morto)
+            return;
+
+        jogadorNaZona = dentro;
+
+        if (dentro && alvo != null)
+            jogador = alvo;
+
+        if (!dentro)
+            movimento = Vector2.zero;
+
+        Debug.Log(
+            dentro
+            ? "JOGADOR ENTROU NA ZONA DO ESQUELETO!"
+            : "JOGADOR SAIU DA ZONA DO ESQUELETO!"
+        );
     }
 
     private void AtirarBolaFogo(Vector2 direcao)
@@ -180,8 +206,7 @@ public class EsqueletoMiniboss : MonoBehaviour
         );
     }
 
-    // IMPORTANTE:
-    // O contato fisico com o esqueleto nao causa mais dano.
+    // O contato fisico com o esqueleto nao causa dano.
     // Somente a bola de fogo pode machucar o jogador.
 
     public void TakeDamage(int quantidade)
@@ -201,6 +226,7 @@ public class EsqueletoMiniboss : MonoBehaviour
     private IEnumerator Morrer()
     {
         morto = true;
+        jogadorNaZona = false;
         movimento = Vector2.zero;
 
         if (rb != null)

@@ -13,7 +13,6 @@ public class CobraMiniboss : MonoBehaviour
 
     [Header("Perseguir o jogador")]
     public float velocidade = 4f;
-    public float distanciaPerseguicao = 40f;
     public float distanciaParada = 0.8f;
     public string tagPlayer = "Player";
 
@@ -47,6 +46,7 @@ public class CobraMiniboss : MonoBehaviour
 
     private float proximoDano;
     private bool morta;
+    private bool jogadorNaZona;
 
     private float movimentoHorizontal;
 
@@ -82,37 +82,44 @@ public class CobraMiniboss : MonoBehaviour
 
         if (jogador == null)
         {
-            Debug.LogError("Cobra: jogador não encontrado! Confira a tag Player.");
+            Debug.LogError(
+                "Cobra: jogador não encontrado! Confira a tag Player."
+            );
             return;
         }
 
         if (armature == null)
         {
-            Debug.LogError("Cobra: UnityArmatureComponent não encontrado!");
+            Debug.LogError(
+                "Cobra: UnityArmatureComponent não encontrado!"
+            );
             return;
         }
 
         TocarAnimacaoAndando();
+
+        Debug.Log("COBRA MINIBOSS INICIADA!");
     }
 
     private void Update()
     {
         movimentoHorizontal = 0f;
 
-        if (morta || jogador == null)
+        if (morta || jogador == null || !jogadorNaZona)
             return;
 
         float diferencaX =
             jogador.position.x - transform.position.x;
-        float distanciaHorizontal = Mathf.Abs(diferencaX);
 
-        if (distanciaHorizontal > distanciaPerseguicao)
-            return;
+        float distanciaHorizontal = Mathf.Abs(diferencaX);
 
         VirarParaJogador(diferencaX);
 
         if (distanciaHorizontal > distanciaParada)
-            movimentoHorizontal = Mathf.Sign(diferencaX) * velocidade;
+        {
+            movimentoHorizontal =
+                Mathf.Sign(diferencaX) * velocidade;
+        }
     }
 
     private void FixedUpdate()
@@ -120,12 +127,35 @@ public class CobraMiniboss : MonoBehaviour
         if (morta || rb == null || !rb.simulated)
             return;
 
-        // Altera somente a velocidade horizontal.
-        // A gravidade continua controlando a altura da cobra.
         rb.linearVelocity = new Vector2(
             movimentoHorizontal,
             rb.linearVelocity.y
         );
+    }
+
+    // Chamado pelo script ZonaPerigoCobra.
+    public void AtualizarZonaPerigo(
+        bool dentro,
+        UnityEngine.Transform alvo
+    )
+    {
+        if (morta)
+            return;
+
+        jogadorNaZona = dentro;
+
+        if (dentro && alvo != null)
+        {
+            jogador = alvo;
+
+            Debug.Log("JOGADOR ENTROU NA ZONA DA COBRA!");
+        }
+        else
+        {
+            movimentoHorizontal = 0f;
+
+            Debug.Log("JOGADOR SAIU DA ZONA DA COBRA!");
+        }
     }
 
     private void VirarParaJogador(float direcaoX)
@@ -189,7 +219,9 @@ public class CobraMiniboss : MonoBehaviour
 
         vidaAtual = Mathf.Max(0, vidaAtual - quantidade);
 
-        Debug.Log("Cobra recebeu dano! Vida restante: " + vidaAtual);
+        Debug.Log(
+            "Cobra recebeu dano! Vida restante: " + vidaAtual
+        );
 
         if (vidaAtual <= 0)
             StartCoroutine(Morrer());
@@ -198,6 +230,7 @@ public class CobraMiniboss : MonoBehaviour
     private IEnumerator Morrer()
     {
         morta = true;
+        jogadorNaZona = false;
         movimentoHorizontal = 0f;
 
         if (rb != null)

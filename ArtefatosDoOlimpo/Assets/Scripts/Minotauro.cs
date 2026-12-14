@@ -9,15 +9,10 @@ public class Minotauro : MonoBehaviour
     public float velocidade = 2f;
     public float distanciaParada = 1f;
 
-    [Header("Ataque")]
-    public float distanciaAtaque = 5f;
+    [Header("Ataque corpo a corpo")]
+    public int dano = 1;
     public float tempoEntreAtaques = 2f;
-    public float tempoParaLancarMachado = 0.35f;
-
-    [Header("Machado")]
-    public Transform attackPoint;
-    public GameObject machadoPrefab;
-    public bool spriteOlhaParaDireita = true;
+    public float tempoAnimacaoAtaque = 0.6f;
 
     [Header("Animacoes")]
     public string estadoAndar = "Andar";
@@ -62,7 +57,6 @@ public class Minotauro : MonoBehaviour
     private float movimentoHorizontal;
 
     private Vector3 escalaInicial;
-    private Vector3 posicaoOriginalAttackPoint;
 
     private Coroutine rotinaAtaque;
 
@@ -79,10 +73,7 @@ public class Minotauro : MonoBehaviour
 
         escalaInicial = transform.localScale;
 
-        olhandoParaDireita = spriteOlhaParaDireita;
-
-        if (attackPoint != null)
-            posicaoOriginalAttackPoint = attackPoint.localPosition;
+        olhandoParaDireita = true;
 
         if (audioSource == null)
             audioSource = GetComponent<AudioSource>();
@@ -115,12 +106,6 @@ public class Minotauro : MonoBehaviour
         AtualizarCorBarra();
 
         EncontrarPlayer();
-
-        if (attackPoint == null)
-            Debug.LogError("MINOTAURO: AttackPoint não configurado!");
-
-        if (machadoPrefab == null)
-            Debug.LogError("MINOTAURO: Machado Prefab não configurado!");
 
         if (anim == null)
             Debug.LogError("MINOTAURO: Animator não encontrado!");
@@ -196,22 +181,6 @@ public class Minotauro : MonoBehaviour
         if (atacando)
         {
             movimentoHorizontal = 0f;
-            AtualizarAnimacaoAndar(false);
-            return;
-        }
-
-        if (distanciaHorizontal <= distanciaAtaque)
-        {
-            movimentoHorizontal = 0f;
-            AtualizarAnimacaoAndar(false);
-
-            if (Time.time >= proximoAtaque)
-            {
-                Debug.Log("MINOTAURO VAI ATACAR!");
-
-                rotinaAtaque = StartCoroutine(ExecutarAtaque());
-            }
-
             return;
         }
 
@@ -242,23 +211,39 @@ public class Minotauro : MonoBehaviour
 
         if (spritePrincipal != null)
         {
-            spritePrincipal.flipX =
-                olhandoParaDireita != spriteOlhaParaDireita;
-        }
-
-        if (attackPoint != null)
-        {
-            float direcao = olhandoParaDireita ? 1f : -1f;
-
-            attackPoint.localPosition = new Vector3(
-                Mathf.Abs(posicaoOriginalAttackPoint.x) * direcao,
-                posicaoOriginalAttackPoint.y,
-                posicaoOriginalAttackPoint.z
-            );
+            spritePrincipal.flipX = !olhandoParaDireita;
         }
     }
 
-    private IEnumerator ExecutarAtaque()
+    // O Minotauro só ataca quando encosta no jogador.
+    private void OnCollisionStay2D(Collision2D colisao)
+    {
+        if (morto || !bossAtivado || atacando)
+            return;
+
+        bool encontrouPlayer =
+            colisao.gameObject.CompareTag("Player") ||
+            colisao.transform.root.CompareTag("Player");
+
+        if (!encontrouPlayer)
+            return;
+
+        PlayerHealth vidaPlayer =
+            colisao.gameObject.GetComponentInParent<PlayerHealth>();
+
+        if (vidaPlayer == null)
+            return;
+
+        if (Time.time < proximoAtaque)
+            return;
+
+        rotinaAtaque = StartCoroutine(
+            ExecutarAtaqueCorpoACorpo(vidaPlayer)
+        );
+    }
+
+    private IEnumerator ExecutarAtaqueCorpoACorpo(
+        PlayerHealth vidaPlayer)
     {
         atacando = true;
         movimentoHorizontal = 0f;
@@ -294,72 +279,24 @@ public class Minotauro : MonoBehaviour
         if (audioSource != null && somAtaque != null)
             audioSource.PlayOneShot(somAtaque);
 
-        Debug.Log("MINOTAURO INICIOU O ATAQUE!");
+        Debug.Log("MINOTAURO ATACOU POR CONTATO!");
 
-        yield return new WaitForSeconds(tempoParaLancarMachado);
-
-        if (!morto)
-            LancarMachado();
+        // Aplica dano diretamente no jogador.
+        if (vidaPlayer != null)
+            vidaPlayer.TakeDamage(dano);
 
         yield return new WaitForSeconds(
-            Mathf.Max(0f, tempoEntreAtaques - tempoParaLancarMachado)
+            tempoAnimacaoAtaque
         );
 
         if (!morto)
         {
             atacando = false;
 
-            if (anim != null)
-            {
-                anim.speed = 1f;
-
-                if (anim.HasState(
-                    0,
-                    Animator.StringToHash(estadoAndar)))
-                {
-                    anim.Play(estadoAndar, 0, 0f);
-                }
-            }
-
-            rotinaAtaque = null;
-        }
-    }
-
-    private void LancarMachado()
-    {
-        if (morto || player == null)
-            return;
-
-        if (machadoPrefab == null || attackPoint == null)
-        {
-            Debug.LogError("Não foi possível lançar o machado!");
-            return;
+            AtualizarAnimacaoAndar(false);
         }
 
-        GameObject machado = Instantiate(
-            machadoPrefab,
-            attackPoint.position,
-            Quaternion.identity
-        );
-
-        Vector2 direcao = (
-            (Vector2)player.position -
-            (Vector2)attackPoint.position
-        ).normalized;
-
-        Machado scriptMachado = machado.GetComponent<Machado>();
-
-        if (scriptMachado != null)
-        {
-            scriptMachado.SetDirection(direcao);
-
-            Debug.Log("MINOTAURO LANÇOU O MACHADO!");
-        }
-        else
-        {
-            Debug.LogError("O prefab não possui o script Machado!");
-            Destroy(machado);
-        }
+        rotinaAtaque = null;
     }
 
     private void AtualizarAnimacaoAndar(bool andando)
@@ -375,7 +312,8 @@ public class Minotauro : MonoBehaviour
                 0,
                 Animator.StringToHash(estadoAndar)))
             {
-                AnimatorStateInfo estado = anim.GetCurrentAnimatorStateInfo(0);
+                AnimatorStateInfo estado =
+                    anim.GetCurrentAnimatorStateInfo(0);
 
                 if (!estado.IsName(estadoAndar))
                     anim.Play(estadoAndar);
@@ -384,7 +322,7 @@ public class Minotauro : MonoBehaviour
         else
         {
             // Não existe animação Idle.
-            // Pausamos a animação de caminhada enquanto o Minotauro está parado.
+            // Pausa a caminhada enquanto está parado.
             anim.speed = 0f;
         }
     }
@@ -405,17 +343,19 @@ public class Minotauro : MonoBehaviour
         return false;
     }
 
-    public void TakeDamage(int dano)
+    public void TakeDamage(int danoRecebido)
     {
-        if (morto || dano <= 0)
+        if (morto || danoRecebido <= 0)
             return;
 
-        vidaAtual = Mathf.Max(0, vidaAtual - dano);
+        vidaAtual = Mathf.Max(0, vidaAtual - danoRecebido);
 
         if (barraVida != null)
             barraVida.value = vidaAtual;
 
         AtualizarCorBarra();
+
+        Debug.Log("MINOTAURO RECEBEU DANO! Vida: " + vidaAtual);
 
         if (vidaAtual <= 0)
         {
@@ -574,7 +514,7 @@ public class Minotauro : MonoBehaviour
 
         Gizmos.DrawWireSphere(
             transform.position,
-            distanciaAtaque
+            distanciaParada
         );
     }
 }
